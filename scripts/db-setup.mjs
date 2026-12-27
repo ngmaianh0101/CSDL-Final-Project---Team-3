@@ -1,8 +1,9 @@
 // Tạo database (nếu chưa có), schema, 31 bảng gốc và 6 vai trò.
 import { readFileSync } from "node:fs";
 import { client, schema } from "./common.mjs";
+import { databaseUrl } from "../src/lib/db-url.mjs";
 
-const url = new URL(process.env.DATABASE_URL_UNPOOLED || process.env.DATABASE_URL || "");
+const url = new URL(databaseUrl() ?? "");
 const dbName = decodeURIComponent(url.pathname.slice(1));
 const admin = new URL(url);
 admin.pathname = "/postgres";

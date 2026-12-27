@@ -1,7 +1,8 @@
 import pg from "pg";
+import { databaseUrl } from "../src/lib/db-url.mjs";
 import { randomBytes, scryptSync } from "node:crypto";
 
-export function client(url = process.env.DATABASE_URL_UNPOOLED || process.env.DATABASE_URL) {
+export function client(url = databaseUrl()) {
   if (!url) {
     console.error("Thiếu DATABASE_URL. Hãy sao chép .env.example thành .env rồi sửa mật khẩu.");
     process.exit(1);

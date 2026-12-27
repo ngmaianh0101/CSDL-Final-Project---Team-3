@@ -1,4 +1,5 @@
 import pg from "pg";
+import { databaseUrl } from "./db-url.mjs";
 
 // Giữ ngày/giờ dạng chuỗi để không bị lệch múi giờ khi hiển thị.
 pg.types.setTypeParser(1082, (v) => v); // date
@@ -13,7 +14,7 @@ export const pool =
   g.pool ??
   new pg.Pool({
     // Neon/Vercel: dùng kết nối trực tiếp (unpooled) vì cần đặt search_path khi mở kết nối.
-    connectionString: process.env.DATABASE_URL_UNPOOLED || process.env.DATABASE_URL,
+    connectionString: databaseUrl(),
     options: `-c search_path=${schema} -c timezone=Asia/Ho_Chi_Minh`,
     max: process.env.VERCEL ? 3 : 10,
   });

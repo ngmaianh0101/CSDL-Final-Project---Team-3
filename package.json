@@ -1,0 +1,36 @@
+{
+  "name": "ftu-mis",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "vercel-build": "node scripts/db-setup.mjs && node scripts/db-seed.mjs && next build",
+    "start": "next start",
+    "db:setup": "node --env-file=.env scripts/db-setup.mjs",
+    "db:seed": "node --env-file=.env scripts/db-seed.mjs",
+    "create-admin": "node --env-file=.env scripts/create-admin.mjs",
+    "test": "node --env-file=.env scripts/test-api.mjs"
+  },
+  "dependencies": {
+    "@hookform/resolvers": "^7.0.29",
+    "embedded-postgres": "16.16.0-beta.19",
+    "lucide-react": "^1.96.0",
+    "next": "^16.5.3",
+    "pg": "^8.23.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-hook-form": "^7.94.0",
+    "recharts": "^3.11.3",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.3.5",
+    "@types/node": "^26.6.12",
+    "@types/pg": "^8.23.1",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^7.1.2"
+  }
+}

@@ -1,0 +1,341 @@
+-- 001_baseline: 31 bảng, trigger và view.
+-- Trích NGUYÊN VĂN từ "2. Design Database.xlsx", sheet 07_Physical_SQL_DDL (B6:B39).
+-- KHÔNG chỉnh sửa cấu trúc trong file này.
+
+CREATE TABLE UNIT (
+    UnitID BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    UnitName VARCHAR(255) NOT NULL,
+    UnitType VARCHAR(100),
+    Email VARCHAR(255),
+    Phone VARCHAR(20)
+);
+
+CREATE TABLE EMPLOYEE (
+    EmployeeID BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    FullName VARCHAR(255) NOT NULL,
+    Email VARCHAR(255) UNIQUE,
+    Phone VARCHAR(20),
+    Position VARCHAR(100),
+    UnitID BIGINT REFERENCES UNIT(UnitID)
+);
+
+CREATE TABLE EVENT (
+    EventID BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    EventName VARCHAR(255) NOT NULL,
+    StartDate DATE,
+    EndDate DATE,
+    Location VARCHAR(255),
+    OrganizerUnitID BIGINT REFERENCES UNIT(UnitID),
+    Description TEXT,
+    CHECK (EndDate IS NULL OR StartDate IS NULL OR EndDate >= StartDate)
+);
+
+CREATE TABLE COMMUNICATION_PLAN (
+    PlanID BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    EventID BIGINT NOT NULL REFERENCES EVENT(EventID),
+    PlanName VARCHAR(255) NOT NULL,
+    CreatedDate DATE NOT NULL DEFAULT CURRENT_DATE,
+    StartDate DATE,
+    EndDate DATE,
+    Status VARCHAR(50) NOT NULL CHECK (Status IN
+      ('Draft','Pending','Approved','In Progress','Completed','Cancelled')),
+    Budget NUMERIC(15,2) CHECK (Budget IS NULL OR Budget >= 0),
+    Description TEXT,
+    CHECK (EndDate IS NULL OR StartDate IS NULL OR EndDate >= StartDate)
+);
+
+CREATE TABLE PLAN_ASSIGNMENT (
+    PlanID BIGINT REFERENCES COMMUNICATION_PLAN(PlanID),
+    EmployeeID BIGINT REFERENCES EMPLOYEE(EmployeeID),
+    AssignmentRole VARCHAR(100),
+    AssignedDate DATE DEFAULT CURRENT_DATE,
+    PRIMARY KEY (PlanID, EmployeeID)
+);
+
+CREATE TABLE CONTENT_TYPE (
+    ContentTypeID BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    TypeName VARCHAR(100) NOT NULL UNIQUE,
+    Description TEXT
+);
+
+CREATE TABLE CONTENT (
+    ContentID BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    EventID BIGINT REFERENCES EVENT(EventID),
+    ContentTypeID BIGINT REFERENCES CONTENT_TYPE(ContentTypeID),
+    Title VARCHAR(500) NOT NULL,
+    CreatedDate TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    Deadline DATE,
+    CreatedBy BIGINT REFERENCES EMPLOYEE(EmployeeID),
+    AssignedTo BIGINT REFERENCES EMPLOYEE(EmployeeID)
+);
+
+CREATE TABLE CONTENT_VERSION (
+    VersionID BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    ContentID BIGINT NOT NULL REFERENCES CONTENT(ContentID),
+    VersionNumber INT NOT NULL,
+    ContentText TEXT,
+    FileURL TEXT,
+    CreatedDate TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    ProductionStatus VARCHAR(50) NOT NULL CHECK (ProductionStatus IN
+      ('Draft','Pending Editing','Pending Completion','Completed','Cancelled')),
+    IsCurrent BOOLEAN NOT NULL DEFAULT TRUE,
+    UNIQUE (ContentID, VersionNumber)
+);
+CREATE UNIQUE INDEX uq_current_content_version
+ON CONTENT_VERSION(ContentID) WHERE IsCurrent = TRUE;
+
+CREATE TABLE APPROVAL (
+    ApprovalID BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    VersionID BIGINT NOT NULL REFERENCES CONTENT_VERSION(VersionID),
+    ApproverID BIGINT REFERENCES EMPLOYEE(EmployeeID),
+    ApprovalStatus VARCHAR(50) NOT NULL CHECK (ApprovalStatus IN
+      ('Pending','Approved','Rejected','Revoked')),
+    ApprovalDate TIMESTAMP,
+    Comments TEXT
+);
+
+CREATE TABLE CHANNEL (
+    ChannelID BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    ChannelName VARCHAR(100) NOT NULL UNIQUE,
+    ChannelType VARCHAR(100),
+    URL TEXT
+);
+
+CREATE TABLE PUBLICATION (
+    PublicationID BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    VersionID BIGINT NOT NULL REFERENCES CONTENT_VERSION(VersionID),
+    ChannelID BIGINT NOT NULL REFERENCES CHANNEL(ChannelID),
+    ScheduledDate TIMESTAMP,
+    PublishedDate TIMESTAMP,
+    PublicationStatus VARCHAR(50) NOT NULL CHECK (PublicationStatus IN
+      ('Not Scheduled','Scheduled','Failed','Published')),
+    PublishedURL TEXT
+);
+
+CREATE TABLE ASSET (
+    AssetID BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    ContentID BIGINT NOT NULL REFERENCES CONTENT(ContentID),
+    AssetName VARCHAR(255) NOT NULL,
+    AssetType VARCHAR(50),
+    FileURL TEXT NOT NULL,
+    UploadedBy BIGINT REFERENCES EMPLOYEE(EmployeeID),
+    UploadedDate TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE PRESS_ORGANIZATION (
+    PressID BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    PressName VARCHAR(255) NOT NULL UNIQUE,
+    PressType VARCHAR(100),
+    Address TEXT,
+    Email VARCHAR(255),
+    Phone VARCHAR(20)
+);
+
+CREATE TABLE PRESS_CONTACT (
+    PressContactID BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    PressID BIGINT NOT NULL REFERENCES PRESS_ORGANIZATION(PressID),
+    FullName VARCHAR(255) NOT NULL,
+    Position VARCHAR(100),
+    Email VARCHAR(255),
+    Phone VARCHAR(20),
+    UNIQUE (PressContactID, PressID)
+);
+
+CREATE TABLE PRESS_INTERACTION (
+    InteractionID BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    PressID BIGINT NOT NULL REFERENCES PRESS_ORGANIZATION(PressID),
+    PressContactID BIGINT,
+    EmployeeID BIGINT REFERENCES EMPLOYEE(EmployeeID),
+    InteractionDate TIMESTAMP NOT NULL,
+    InteractionType VARCHAR(100),
+    Topic TEXT,
+    Result TEXT,
+    DocumentURL TEXT,
+    FOREIGN KEY (PressContactID, PressID)
+        REFERENCES PRESS_CONTACT(PressContactID, PressID)
+);
+
+CREATE TABLE PRESS_REQUEST (
+    RequestID BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    PressID BIGINT REFERENCES PRESS_ORGANIZATION(PressID),
+    ReceivedDate TIMESTAMP NOT NULL,
+    RequestType VARCHAR(100),
+    RequestContent TEXT NOT NULL,
+    ResponsibleEmployeeID BIGINT REFERENCES EMPLOYEE(EmployeeID),
+    ResponseDecision VARCHAR(100),
+    ResponseDate TIMESTAMP
+);
+
+CREATE TABLE COMMUNITY_PROGRAM (
+    ProgramID BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    ProgramName VARCHAR(255) NOT NULL,
+    StartDate DATE,
+    EndDate DATE,
+    Budget NUMERIC(15,2) CHECK (Budget IS NULL OR Budget >= 0),
+    Status VARCHAR(50),
+    Description TEXT
+);
+
+CREATE TABLE PROGRAM_UNIT (
+    ProgramID BIGINT REFERENCES COMMUNITY_PROGRAM(ProgramID),
+    UnitID BIGINT REFERENCES UNIT(UnitID),
+    CooperationRole VARCHAR(100),
+    PRIMARY KEY (ProgramID, UnitID)
+);
+
+CREATE TABLE SHARED_RESOURCE (
+    ResourceID BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    ResourceName VARCHAR(255) NOT NULL,
+    ResourceType VARCHAR(100),
+    FileURL TEXT NOT NULL,
+    CreatedDate TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    OwnerUnitID BIGINT REFERENCES UNIT(UnitID)
+);
+
+CREATE TABLE SCHOOL_POLICY (
+    PolicyID BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    PolicyName VARCHAR(255) NOT NULL,
+    Description TEXT,
+    EffectiveDate DATE,
+    Status VARCHAR(50),
+    ResourceID BIGINT REFERENCES SHARED_RESOURCE(ResourceID)
+);
+
+CREATE TABLE PARTNER (
+    PartnerID BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    PartnerName VARCHAR(255) NOT NULL,
+    PartnerType VARCHAR(100),
+    Industry VARCHAR(100),
+    Address TEXT,
+    Email VARCHAR(255),
+    Phone VARCHAR(20),
+    RelationshipStatus VARCHAR(50)
+);
+
+CREATE TABLE PARTNER_CONTACT (
+    ContactID BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    PartnerID BIGINT NOT NULL REFERENCES PARTNER(PartnerID),
+    FullName VARCHAR(255) NOT NULL,
+    Position VARCHAR(100),
+    Email VARCHAR(255),
+    Phone VARCHAR(20)
+);
+
+CREATE TABLE COOPERATION_PROPOSAL (
+    ProposalID BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    PartnerID BIGINT NOT NULL REFERENCES PARTNER(PartnerID),
+    ReceivedDate DATE,
+    ProposalContent TEXT,
+    CooperationScope TEXT,
+    Status VARCHAR(50),
+    Decision TEXT,
+    ResponsibleEmployeeID BIGINT REFERENCES EMPLOYEE(EmployeeID)
+);
+
+CREATE TABLE COOPERATION_PROGRAM (
+    CooperationID BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    ProgramName VARCHAR(255) NOT NULL,
+    StartDate DATE,
+    EndDate DATE,
+    ResponsibleUnitID BIGINT REFERENCES UNIT(UnitID),
+    Status VARCHAR(50),
+    Result TEXT,
+    CHECK (EndDate IS NULL OR StartDate IS NULL OR EndDate >= StartDate)
+);
+
+CREATE TABLE PARTNER_PROGRAM (
+    PartnerID BIGINT REFERENCES PARTNER(PartnerID),
+    CooperationID BIGINT REFERENCES COOPERATION_PROGRAM(CooperationID),
+    ParticipationRole VARCHAR(100),
+    PRIMARY KEY (PartnerID, CooperationID)
+);
+
+CREATE TABLE AGREEMENT (
+    AgreementID BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    PartnerID BIGINT NOT NULL REFERENCES PARTNER(PartnerID),
+    CooperationID BIGINT REFERENCES COOPERATION_PROGRAM(CooperationID),
+    AgreementName VARCHAR(255) NOT NULL,
+    AgreementType VARCHAR(100),
+    SigningDate DATE,
+    ExpiryDate DATE,
+    Status VARCHAR(50),
+    DocumentURL TEXT,
+    CHECK (ExpiryDate IS NULL OR SigningDate IS NULL OR ExpiryDate >= SigningDate)
+);
+
+CREATE TABLE SPONSORSHIP (
+    SponsorshipID BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    PartnerID BIGINT NOT NULL REFERENCES PARTNER(PartnerID),
+    CooperationID BIGINT REFERENCES COOPERATION_PROGRAM(CooperationID),
+    SponsorshipType VARCHAR(50) NOT NULL CHECK (SponsorshipType IN ('Cash','In-kind')),
+    Value NUMERIC(15,2) CHECK (Value IS NULL OR Value >= 0),
+    Description TEXT,
+    ReceivedDate DATE,
+    HandoverDate DATE,
+    Status VARCHAR(50)
+);
+
+CREATE TABLE USER_ACCOUNT (
+    UserID BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    EmployeeID BIGINT NOT NULL UNIQUE REFERENCES EMPLOYEE(EmployeeID),
+    Username VARCHAR(100) NOT NULL UNIQUE,
+    PasswordHash TEXT NOT NULL,
+    IsActive BOOLEAN DEFAULT TRUE
+);
+
+CREATE TABLE ROLE (
+    RoleID BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    RoleName VARCHAR(100) NOT NULL UNIQUE,
+    Description TEXT
+);
+
+CREATE TABLE USER_ROLE (
+    UserID BIGINT REFERENCES USER_ACCOUNT(UserID),
+    RoleID BIGINT REFERENCES ROLE(RoleID),
+    PRIMARY KEY (UserID, RoleID)
+);
+
+CREATE TABLE INTERNAL_REQUEST (
+    RequestID BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    SenderUnitID BIGINT NOT NULL REFERENCES UNIT(UnitID),
+    ReceiverUnitID BIGINT REFERENCES UNIT(UnitID),
+    ResponsibleEmployeeID BIGINT REFERENCES EMPLOYEE(EmployeeID),
+    RequestTitle VARCHAR(255) NOT NULL,
+    RequestContent TEXT,
+    ReceivedDate TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    Status VARCHAR(50),
+    ResponseContent TEXT,
+    CompletedDate TIMESTAMP
+);
+
+CREATE FUNCTION fn_set_current_version() RETURNS trigger AS $$
+BEGIN
+    IF NEW.IsCurrent THEN
+        UPDATE CONTENT_VERSION SET IsCurrent = FALSE
+        WHERE ContentID = NEW.ContentID AND VersionID <> NEW.VersionID AND IsCurrent;
+    END IF;
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+CREATE TRIGGER trg_current_version
+BEFORE INSERT OR UPDATE OF IsCurrent, ContentID ON CONTENT_VERSION
+FOR EACH ROW EXECUTE FUNCTION fn_set_current_version();
+
+CREATE FUNCTION fn_check_approval() RETURNS trigger AS $$
+BEGIN
+    IF NEW.PublicationStatus <> 'Not Scheduled' AND COALESCE(
+        (SELECT ApprovalStatus FROM APPROVAL WHERE VersionID = NEW.VersionID
+         ORDER BY ApprovalID DESC LIMIT 1), '') <> 'Approved' THEN
+        RAISE EXCEPTION 'BR13: phiên bản % chưa được duyệt', NEW.VersionID;
+    END IF;
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+CREATE TRIGGER trg_check_approval
+BEFORE INSERT OR UPDATE OF PublicationStatus, VersionID ON PUBLICATION
+FOR EACH ROW EXECUTE FUNCTION fn_check_approval();
+
+CREATE VIEW V_CONTENT_STATUS AS
+SELECT c.ContentID, c.Title, v.VersionID, v.ProductionStatus AS CurrentStatus
+FROM CONTENT c
+LEFT JOIN CONTENT_VERSION v ON v.ContentID = c.ContentID AND v.IsCurrent;
